@@ -116,8 +116,8 @@ export default function Footer() {
             <ul className="flex flex-wrap justify-center gap-x-2 gap-y-1 text-sm">
               {PAGINAS_LEGALES.map((p, i) => (
                 <li key={p.slug} className="flex items-center gap-2">
-                  {i > 0 && <span aria-hidden="true" className="text-gray-500">·</span>}
                   <Link className="text-gray-300 hover:text-white transition-colors" to={p.ruta}>{p.nombreCorto}</Link>
+                  {i < PAGINAS_LEGALES.length - 1 && <span aria-hidden="true" className="text-gray-500">·</span>}
                 </li>
               ))}
             </ul>
