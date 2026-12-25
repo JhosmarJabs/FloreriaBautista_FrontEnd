@@ -195,6 +195,33 @@ export interface ApiResponse<T> {
   data: PagedResult<T>;
 }
 
+// ─── Sincronización móvil (política y estado por empleado) ────────────────────
+export type ModoSyncMovil = 'TOTAL' | 'PERIODICA' | 'ADAPTATIVA';
+export type DatosMovilesSync = 'PERMITIDOS' | 'SOLO_PRIORITARIAS';
+
+export interface MobileSyncSettings {
+  modo: ModoSyncMovil;
+  intervaloMinutos: number;
+  preferirWifi: boolean;
+  datosMoviles: DatosMovilesSync;
+  loteMinimo: number;
+  reintentoMaximoMinutos: number;
+  actualizadoEn: string | null;
+  actualizadoPor?: string | null;
+}
+
+/** Cuerpo del PUT: los seis campos son obligatorios (reemplazo total). */
+export type ActualizarMobileSyncSettings = Omit<MobileSyncSettings, 'actualizadoEn' | 'actualizadoPor'>;
+
+export interface EstadoSyncEmpleado {
+  usuarioId: string;
+  nombre: string;
+  ultimaSincronizacionEn: string | null;
+  minutosDesdeUltima: number | null;
+  pendientesReportados: number;
+  versionApp: string | null;
+}
+
 export interface HealthCheckResponse {
   success: boolean;
   message: string;

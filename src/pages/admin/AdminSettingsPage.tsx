@@ -7,8 +7,10 @@ import {
   Save,
   RefreshCw,
   Moon,
-  Sun
+  Sun,
+  Smartphone
 } from 'lucide-react';
+import ConfiguracionSincronizacionMovil from '../../components/admin/ConfiguracionSincronizacionMovil';
 
 export default function AdminSettingsPage() {
   const [activeSection, setActiveSection] = useState('general');
@@ -35,6 +37,7 @@ export default function AdminSettingsPage() {
   const sections = [
     { id: 'general',       label: 'Sistema & Apariencia', icon: Monitor       },
     { id: 'payments',      label: 'Pagos',                icon: CreditCard  },
+    { id: 'mobile-sync',   label: 'Sincronización móvil', icon: Smartphone  },
   ];
 
   if (loading) {
@@ -59,7 +62,7 @@ export default function AdminSettingsPage() {
             </div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Configuración del Sistema</h1>
           </div>
-          <p className="text-sm text-slate-400 ml-12">Apariencia del panel y pasarelas de pago</p>
+          <p className="text-sm text-slate-400 ml-12">Apariencia, pagos y sincronización móvil</p>
         </div>
       </div>
 
@@ -127,6 +130,9 @@ export default function AdminSettingsPage() {
 
             </div>
           )}
+
+          {/* ── Sincronización móvil ── */}
+          {activeSection === 'mobile-sync' && <ConfiguracionSincronizacionMovil />}
 
           {/* ── Payments ── */}
           {activeSection === 'payments' && (

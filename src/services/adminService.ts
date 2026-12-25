@@ -15,6 +15,9 @@ import {
   ApiResponse,
   PagedResult,
   SingleResponse,
+  MobileSyncSettings,
+  ActualizarMobileSyncSettings,
+  EstadoSyncEmpleado,
   MeResponse,
   User,
   Flower,
@@ -262,6 +265,36 @@ async function mutate<T>(
 }
 
 export const AdminService = {
+  // ─── Sincronización móvil (solo ADMIN; la restricción real es la del servidor) ──
+  // Sin caché: tras guardar no debe verse un valor viejo.
+  getMobileSyncSettings: async (): Promise<SingleResponse<MobileSyncSettings>> => {
+    const res = await fetchConSesion(`${API_BASE}/mobile-sync-settings`, {
+      headers: await authHeaders(),
+    });
+    if (!res.ok) throw await errorConEstado(res, 'Error al obtener la configuración de sincronización');
+    return res.json();
+  },
+
+  updateMobileSyncSettings: async (
+    dto: ActualizarMobileSyncSettings
+  ): Promise<SingleResponse<MobileSyncSettings>> => {
+    const res = await fetchConSesion(`${API_BASE}/mobile-sync-settings`, {
+      method: 'PUT',
+      headers: await authHeaders(),
+      body: JSON.stringify(dto),
+    });
+    if (!res.ok) throw await errorConEstado(res, 'Error al guardar la configuración de sincronización');
+    return res.json();
+  },
+
+  getMobileSyncEstado: async (): Promise<SingleResponse<EstadoSyncEmpleado[]>> => {
+    const res = await fetchConSesion(`${API_BASE}/mobile-sync-settings/estado`, {
+      headers: await authHeaders(),
+    });
+    if (!res.ok) throw await errorConEstado(res, 'Error al obtener el estado de sincronización');
+    return res.json();
+  },
+
   // ─── Base de datos ────────────────────────────────────────────
   getDatabaseHealth: async (): Promise<HealthCheckResponse> => {
     const res = await fetchConSesion(`${API_BASE}/database/health`, {

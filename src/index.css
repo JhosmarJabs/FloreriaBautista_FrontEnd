@@ -20,6 +20,7 @@
 @source not "./components/RealtimeModals.tsx";
 @source not "./components/RealtimeWrapper.tsx";
 @source not "./components/SortableColumnHeader.tsx";
+@source not "./components/admin/ConfiguracionSincronizacionMovil.tsx";
 @source not "./components/AboutUs.tsx";
 @source not "./components/AnimatedRoutes.tsx";
 @source not "./components/ExportModal.tsx";
