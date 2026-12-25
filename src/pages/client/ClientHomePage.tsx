@@ -9,6 +9,7 @@ import { useToast } from '../../hooks/useToast';
 import { obtenerInstantaneaCatalogo } from '../../services/catalogoPublico';
 import { Product } from '../../types';
 import { slugify } from '../../utils/slug';
+import { tipoProductoLabel } from '../../utils/labels';
 import { useAuth } from '../../hooks/useAuth';
 
 export default function ClientHomePage() {
@@ -225,7 +226,7 @@ export default function ClientHomePage() {
                 {/* Info */}
                 <div className="p-6 flex flex-col flex-1">
                   <span className="text-[10px] font-black text-brand-coral uppercase tracking-widest mb-1.5">
-                    {product.tipo}
+                    {tipoProductoLabel(product.tipo)}
                   </span>
                   <h3 className="text-xl font-bold text-brand-deep dark:text-white leading-snug mb-2 line-clamp-1 group-hover:text-brand-coral transition-colors duration-300">
                     {product.nombre}

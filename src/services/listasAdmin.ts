@@ -46,6 +46,10 @@ export function quitarProductoDeLista(id: string | undefined): void {
   if (id) DatasetStore.quitar<Product>(CLAVE_PRODUCTOS, id, idProducto);
 }
 
+/** Bajo mínimo: la misma regla que InventoryItemDto y los KPI del servidor. */
+export const estaBajoMinimo = (i: Pick<InventoryItem, 'stockActual' | 'stockMinimo'>): boolean =>
+  i.stockActual <= i.stockMinimo;
+
 /** `data` es el cuerpo `data` de la respuesta de crear o editar un insumo. */
 export function parchearInsumoEnLista(data: any): void {
   if (!data?.id) return;
@@ -61,13 +65,13 @@ export function parchearInsumoEnLista(data: any): void {
     nombre: data.nombre ?? previo?.nombre ?? '',
     stockActual,
     stockMinimo,
-    sucursal: data.sucursal ?? previo?.sucursal ?? '',
+    tipo: data.tipo ?? previo?.tipo,
     sumaAlCosto: data.sumaAlCosto ?? previo?.sumaAlCosto ?? false,
     unidadMedida: data.unidadMedida ?? previo?.unidadMedida ?? '',
     precioCosto: data.precioCosto ?? previo?.precioCosto ?? 0,
     esFlorPrimaria: data.esFlorPrimaria ?? previo?.esFlorPrimaria ?? false,
     imagenUrl: data.imagenUrl !== undefined ? data.imagenUrl : (previo?.imagenUrl ?? null),
-    bajoMinimo: data.bajoMinimo ?? stockActual <= stockMinimo,
+    bajoMinimo: data.bajoMinimo ?? estaBajoMinimo({ stockActual, stockMinimo }),
     rendimientoEsperado: data.rendimientoEsperado ?? previo?.rendimientoEsperado ?? 1,
     factorMermaUso: data.factorMermaUso ?? previo?.factorMermaUso ?? 0,
     precioUnidadCompra: data.precioUnidadCompra !== undefined ? data.precioUnidadCompra : previo?.precioUnidadCompra,

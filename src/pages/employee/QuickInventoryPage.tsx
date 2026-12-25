@@ -17,11 +17,12 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AdminService } from '../../services/adminService';
-import { InventoryItem } from '../../types';
+import { InventoryItem, TipoInsumo } from '../../types';
 import { useToast } from '../../hooks/useToast';
 import { useAuth } from '../../hooks/useAuth';
 import { useDatasetEnMemoria } from '../../hooks/useDatasetEnMemoria';
 import { coincideTexto } from '../../utils/textSearch';
+import { estaBajoMinimo } from '../../services/listasAdmin';
 
 export default function QuickInventoryPage() {
   // Último stock confirmado por el servidor de cada insumo que se está ajustando (FIX-012).
@@ -40,7 +41,7 @@ export default function QuickInventoryPage() {
   const { datos: items, cargando: loading, sincronizando, sincronizarDelta, aplicarParche } = useDatasetEnMemoria<InventoryItem>(datasetConfig);
   const [saving, setSaving] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [sucursalFilter, setSucursalFilter] = useState('Todas');
+  const [tipoFilter, setTipoFilter] = useState<'TODOS' | TipoInsumo>('TODOS');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const { showToast } = useToast();
   // Ajustar el stock es una escritura de inventario: el servidor la reserva al ADMIN (decisión 2026-10-25).
@@ -48,9 +49,9 @@ export default function QuickInventoryPage() {
 
   const filteredItems = useMemo(() => items.filter(p => {
     const matchesSearch = coincideTexto(p.nombre, searchTerm) || coincideTexto(p.id, searchTerm);
-    const matchesSucursal = sucursalFilter === 'Todas' || p.sucursal === sucursalFilter;
-    return matchesSearch && matchesSucursal;
-  }), [items, searchTerm, sucursalFilter]);
+    const matchesTipo = tipoFilter === 'TODOS' || p.tipo === tipoFilter;
+    return matchesSearch && matchesTipo;
+  }), [items, searchTerm, tipoFilter]);
 
   const handleAdjust = (id: string, delta: number) => {
     if (!esAdmin) return;
@@ -71,7 +72,6 @@ export default function QuickInventoryPage() {
         nombre: item.nombre,
         stockActual: item.stockActual,
         stockMinimo: item.stockMinimo,
-        sucursal: item.sucursal,
         unidadMedida: item.unidadMedida,
         precioCosto: item.precioCosto,
         esFlorPrimaria: item.esFlorPrimaria,
@@ -98,8 +98,6 @@ export default function QuickInventoryPage() {
       setSaving(null);
     }
   };
-
-  const sucursales = useMemo(() => ['Todas', ...new Set(items.map(p => p.sucursal))], [items]);
 
   if (loading && items.length === 0) {
     return (
@@ -139,11 +137,10 @@ export default function QuickInventoryPage() {
       </div>
 
       {/* KPI Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {[
           { label: 'Referencias', value: items.length, trend: 'Bitácora total', icon: <Package />, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-500/10', border: 'border-blue-100 dark:border-blue-500/20' },
-          { label: 'Bajo Mínimo', value: items.filter(p => p.bajoMinimo).length, trend: 'Prioridad compra', icon: <AlertCircle />, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-500/10', border: 'border-rose-100 dark:border-rose-500/20' },
-          { label: 'Sucursales', value: new Set(items.map(p => p.sucursal)).size, trend: 'Puntos activos', icon: <LayoutGrid />, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-500/10', border: 'border-amber-100 dark:border-amber-500/20' },
+          { label: 'Bajo Mínimo', value: items.filter(estaBajoMinimo).length, trend: 'Prioridad compra', icon: <AlertCircle />, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-500/10', border: 'border-rose-100 dark:border-rose-500/20' },
           { label: 'Costo Prom.', value: items.length > 0 ? `$${(items.reduce((acc, curr) => acc + curr.precioCosto, 0) / items.length).toFixed(1)}` : '$0', trend: 'Valor unitario', icon: <ArrowUpRight />, color: 'text-[#1e3a5f]', bg: 'bg-slate-100 dark:bg-slate-800/50', border: 'border-slate-200 dark:border-white/5' },
         ].map((s, i) => (
           <motion.div
@@ -151,7 +148,7 @@ export default function QuickInventoryPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
             key={i}
-            className={`relative overflow-hidden rounded-xl border ${s.border} ${s.bg} p-4 transition-all group hover:shadow-lg`}
+            className={`relative overflow-hidden rounded-xl border ${s.border} ${s.bg} p-4 transition-all group hover:shadow-lg last:col-span-2 lg:last:col-span-1`}
           >
             <div className="relative z-10 flex flex-col justify-between h-full">
               <p className="text-[9px] font-black text-slate-500 dark:text-slate-500 uppercase tracking-[0.2em]">{s.label}</p>
@@ -187,12 +184,12 @@ export default function QuickInventoryPage() {
             <Filter className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
             <select 
               className="w-full pl-12 pr-12 py-4 bg-slate-50 dark:bg-slate-900 border-none rounded-2xl focus:ring-2 focus:ring-[#1e3a5f]/10 text-[10px] font-black uppercase tracking-widest text-[#1e3a5f] dark:text-slate-300 appearance-none cursor-pointer transition-colors shadow-inner"
-              value={sucursalFilter}
-              onChange={(e) => setSucursalFilter(e.target.value)}
+              value={tipoFilter}
+              onChange={(e) => setTipoFilter(e.target.value as 'TODOS' | TipoInsumo)}
             >
-              {sucursales.map(suc => (
-                <option key={suc} value={suc}>{suc}</option>
-              ))}
+              <option value="TODOS">Todos</option>
+              <option value="FLOR">Flores</option>
+              <option value="INSUMO">Insumos</option>
             </select>
             <ChevronRight className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-300 rotate-90" size={16} />
           </div>
@@ -217,7 +214,16 @@ export default function QuickInventoryPage() {
       {/* Inventory Grid/List */}
       <div className={viewMode === 'grid' ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" : "space-y-3"}>
         <AnimatePresence mode="popLayout">
-          {filteredItems.map((item, index) => (
+          {filteredItems.map((item, index) => {
+            const bajoMinimo = estaBajoMinimo(item);
+            // En cuadrícula va sobre la foto; en lista, junto al tipo (la foto de 80 px la recortaba).
+            const etiqueta = (
+              <span className={`px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-[0.2em] shadow-lg border border-white/20 ${bajoMinimo ? 'bg-rose-500 text-white animate-pulse' : 'bg-[#eab308] text-[#1e3a5f]'}`}>
+                {bajoMinimo ? 'Requerido' : 'Óptimo'}
+              </span>
+            );
+            const tipo = <span className="text-[9px] font-black text-[#eab308] dark:text-blue-400 uppercase tracking-[0.3em] mb-1 inline-block">{item.tipo}</span>;
+            return (
             <motion.div 
               layout
               key={item.id}
@@ -242,18 +248,14 @@ export default function QuickInventoryPage() {
                     <Package size={48} strokeWidth={1} />
                   </div>
                 )}
-                <div className="absolute top-3 left-3">
-                  <span className={`px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-[0.2em] shadow-lg border border-white/20 ${item.bajoMinimo ? 'bg-rose-500 text-white animate-pulse' : 'bg-[#eab308] text-[#1e3a5f]'}`}>
-                    {item.bajoMinimo ? 'Requerido' : 'Óptimo'}
-                  </span>
-                </div>
+                {viewMode === 'grid' && <div className="absolute top-3 left-3">{etiqueta}</div>}
               </div>
 
               {/* Product Info */}
               <div className="flex-1 min-w-0 space-y-4 relative z-10">
                 <div className="flex justify-between items-start">
                   <div className="space-y-1 min-w-0 break-words">
-                    <span className="text-[9px] font-black text-[#eab308] dark:text-blue-400 uppercase tracking-[0.3em] mb-1 inline-block">{item.sucursal}</span>
+                    {viewMode === 'list' ? <div className="flex flex-wrap items-center gap-2">{tipo}{etiqueta}</div> : tipo}
                     <h3 className="text-xl font-serif font-bold text-[#1e3a5f] dark:text-white leading-tight group-hover:text-blue-600 transition-colors uppercase">{item.nombre}</h3>
                     <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">ID: {item.id.slice(0, 10).toUpperCase()}</p>
                   </div>
@@ -264,7 +266,7 @@ export default function QuickInventoryPage() {
                   <div className="space-y-0.5">
                     <span className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest leading-none">Disponible</span>
                     <div className="flex items-baseline gap-1">
-                      <span className={`text-xl font-serif font-bold tracking-tight ${item.bajoMinimo ? 'text-rose-600' : 'text-[#1e3a5f] dark:text-white'}`}>
+                      <span className={`text-xl font-serif font-bold tracking-tight ${bajoMinimo ? 'text-rose-600' : 'text-[#1e3a5f] dark:text-white'}`}>
                         {item.stockActual}
                       </span>
                       <span className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase">{item.unidadMedida}</span>
@@ -312,7 +314,8 @@ export default function QuickInventoryPage() {
                 </div>
               </div>
             </motion.div>
-          ))}
+            );
+          })}
         </AnimatePresence>
       </div>
 
@@ -332,7 +335,7 @@ export default function QuickInventoryPage() {
             <p className="text-slate-500 dark:text-slate-400 max-w-xs mx-auto font-medium italic">"No hay registros que coincidan con los criterios de búsqueda."</p>
           </div>
           <button 
-            onClick={() => { setSearchTerm(''); setSucursalFilter('Todas'); }}
+            onClick={() => { setSearchTerm(''); setTipoFilter('TODOS'); }}
             className="px-10 py-4 bg-[#1e3a5f] text-white rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-[#eab308] hover:text-[#1e3a5f] transition-all shadow-2xl shadow-blue-900/20"
           >
             Restaurar Almacén

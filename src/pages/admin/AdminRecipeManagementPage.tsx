@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AdminService } from '../../services/adminService';
+import { tipoProductoLabel } from '../../utils/labels';
 import { Product, ProductDetail } from '../../types';
 import { FadeIn, ScaleIn, StaggerContainer, AnimatedButton } from '../../components/Animations';
 
@@ -164,7 +165,7 @@ export default function AdminRecipeManagementPage() {
                            <div>
                               <p className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">{product.nombre}</p>
                               <div className="flex items-center gap-2 mt-0.5">
-                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{product.tipo}</span>
+                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">{tipoProductoLabel(product.tipo)}</span>
                                  <span className="size-1 rounded-full bg-slate-200" />
                                  <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400">${product.precioBase.toLocaleString()}</span>
                               </div>

@@ -52,6 +52,7 @@ import {
 import { isJwtExpired } from '../utils/auth';
 import { apiCache } from './apiCache';
 import { fetchConSesion, renovarOCerrarSesion } from './renovacionSesion';
+import { esPrecioLibre, type PuntoEntrega } from '../constants/precioLibre';
 
 const API_BASE = '/api/admin';
 const TOKEN_URL = '/api/dev/token';
@@ -414,6 +415,7 @@ export const AdminService = {
 
   // Catálogo para empleados (pedidos físicos): incluye productos SOLO_SUCURSAL
   // que el listado público oculta. Requiere rol ADMIN o EMPLEADO.
+  // Sin los de precio libre: valen $0 aquí y se venden con sus propios botones.
   getEmployeeProducts: async (params: {
     busqueda?: string;
     categoria?: string;
@@ -432,20 +434,20 @@ export const AdminService = {
       headers: await authHeaders(),
     });
     if (!res.ok) throw new Error('Error al obtener productos');
-    return res.json();
+    const json: ApiResponse<Product> = await res.json();
+    if (json.data?.items) json.data.items = json.data.items.filter((p) => !esPrecioLibre(p.id));
+    return json;
   },
 
   // ─── Inventario admin ────────────────────────────────────────
   getAdminInventory: async (params: {
     busqueda?: string;
-    sucursal?: string;
     bajoMinimo?: boolean;
     page?: number;
     size?: number;
   } = {}): Promise<ApiResponse<InventoryItem>> => {
     const query = new URLSearchParams();
     if (params.busqueda  !== undefined) query.set('busqueda',   params.busqueda);
-    if (params.sucursal  !== undefined) query.set('sucursal',   params.sucursal);
     if (params.bajoMinimo !== undefined) query.set('bajoMinimo', String(params.bajoMinimo));
     if (params.page      !== undefined) query.set('page',       String(params.page));
     if (params.size      !== undefined) query.set('size',       String(params.size));
@@ -967,11 +969,16 @@ export const AdminService = {
     horaEntrega?: string | null;
     tipoPedido: 'INSTANTANEO' | 'ANTICIPADO';
     notas?: string;
-    direccion?: { calle: string; colonia: string; municipio: string; estado: string; cp?: string; referencias?: string };
-    items: { productId: string; cantidad: number; notas?: string }[];
+    /** Solo ANTICIPADO. En sucursal no se envían `direccion` ni `costoEnvio`. */
+    puntoEntrega?: PuntoEntrega;
+    direccion?: { calle: string; colonia: string; municipio: string; estado?: string; cp?: string; referencias?: string };
+    items: { productId: string; cantidad: number; precioLibre?: number; notas?: string }[];
     montoPagado?: number;
     metodoPago?: string;
+    costoEnvio?: number;
     idLocalOffline?: string;
+    /** Instante de la venta si se capturó sin conexión. */
+    capturadoEn?: string;
   }): Promise<SingleResponse<OrderDetail>> => {
     // Nota: este endpoint vive en /api/orders (OrdersController), no en /api/admin/orders
     const res = await fetchConSesion(`/api/orders/physical`, {
@@ -982,7 +989,11 @@ export const AdminService = {
     if (!res.ok) {
       const texto = await res.text();
       let mensaje: string | undefined;
-      try { mensaje = JSON.parse(texto)?.message; } catch { /* respuesta sin JSON */ }
+      try {
+        const cuerpo = JSON.parse(texto);
+        // La validación automática del servidor no trae `message`, sino `errors` por campo.
+        mensaje = cuerpo?.message ?? Object.values((cuerpo?.errors ?? {}) as Record<string, string[]>).flat()[0];
+      } catch { /* respuesta sin JSON */ }
       // status y mensaje permiten distinguir un rechazo del servidor (4xx) de un fallo de red.
       throw Object.assign(new Error(`Error ${res.status}: ${texto}`), { status: res.status, mensaje });
     }

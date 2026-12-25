@@ -41,6 +41,7 @@ import { useOnlineStatus } from "../../hooks/useOnlineStatus";
 import { useBusquedaVoz } from "../../hooks/useBusquedaVoz";
 import BotonBusquedaVoz, { PanelBusquedaVoz, PistaBusquedaVoz } from "../../components/BotonBusquedaVoz";
 import { coincideBusqueda } from "../../utils/textSearch";
+import { tipoProductoLabel } from "../../utils/labels";
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -341,7 +342,7 @@ export default function CatalogPage() {
                         : "hover:bg-slate-100 text-slate-500 font-medium"
                     }`}
                   >
-                    {cat}
+                    {tipoProductoLabel(cat as string)}
                   </button>
                 ))}
               </div>
@@ -431,7 +432,7 @@ export default function CatalogPage() {
                             </div>
                           </td>
                           <td className="px-8 py-5">
-                            <span className="text-blue-600 text-[10px] font-black tracking-widest uppercase">{product.tipo}</span>
+                            <span className="text-blue-600 text-[10px] font-black tracking-widest uppercase whitespace-nowrap">{tipoProductoLabel(product.tipo)}</span>
                           </td>
                           <td className="px-8 py-5 font-black text-slate-900 text-lg">
                             ${product.precioBase.toLocaleString()}
@@ -579,7 +580,7 @@ export default function CatalogPage() {
             
             <div className="w-full sm:w-56">
               <CustomDropdown
-                options={productTypes.map(pt => ({ label: pt === "Todos los tipos" ? "Ocasión: Todos" : pt, value: pt }))}
+                options={productTypes.map(pt => ({ label: pt === "Todos los tipos" ? "Ocasión: Todos" : tipoProductoLabel(pt), value: pt }))}
                 value={selectedType}
                 onChange={(val) => { setSelectedType(val); setCurrentPage(1); }}
               />
@@ -671,8 +672,8 @@ export default function CatalogPage() {
                   </div>
 
                   <div className="px-4 pt-3 flex flex-col flex-1">
-                    <span className="self-start bg-slate-100 text-slate-500 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide mb-2">
-                      {product.tipo}
+                    <span className="self-start bg-slate-100 text-slate-500 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide whitespace-nowrap mb-2">
+                      {tipoProductoLabel(product.tipo)}
                     </span>
 
                     <h3 className="text-sm font-bold text-slate-800 leading-snug line-clamp-2">

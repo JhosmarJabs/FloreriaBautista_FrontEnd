@@ -8,6 +8,7 @@ import { FadeIn, ScaleIn, StaggerContainer, AnimatedButton, GlassCard } from '..
 import { useToast } from '../../hooks/useToast';
 import { AdminService } from '../../services/adminService';
 import { slugify, esGuid } from '../../utils/slug';
+import { tipoProductoLabel } from '../../utils/labels';
 import { useAuth } from '../../hooks/useAuth';
 import { obtenerInstantaneaCatalogo } from '../../services/catalogoPublico';
 import { obtenerEstado } from '../../services/estadoConexion';
@@ -267,7 +268,7 @@ export default function ProductPage() {
           <div className="flex flex-col h-full">
             <div className="mb-8">
               <span className="text-brand-coral font-black text-xs uppercase tracking-[0.3em] mb-3 block">
-                {product.tipo || 'Colección Premium'}
+                {tipoProductoLabel(product.tipo) || 'Colección Premium'}
               </span>
               <h1 className="text-5xl lg:text-6xl font-black text-slate-900 dark:text-white mb-4 leading-tight">
                 {product.nombre}
@@ -492,7 +493,7 @@ export default function ProductPage() {
 
                 <div className="p-8 lg:p-6 xl:p-8 flex flex-col flex-1">
                   <span className="text-[10px] font-black text-brand-coral uppercase tracking-widest mb-1 block truncate">
-                    {p.tipo}
+                    {tipoProductoLabel(p.tipo)}
                   </span>
                   <div className="mb-4">
                     <h3 className="break-words text-xl lg:text-lg xl:text-xl font-bold text-slate-900 dark:text-white group-hover:text-brand-coral transition-colors duration-300">

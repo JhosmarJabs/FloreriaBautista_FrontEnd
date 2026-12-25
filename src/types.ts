@@ -187,6 +187,8 @@ export interface PagedResult<T> {
   totalPaginas: number;
   /** Suma de importes de TODOS los registros filtrados (no solo la página). */
   sumaTotal?: number;
+  /** Hora del servidor (UTC, ISO) al armar el listado de pedidos. Solo `GET /api/admin/orders`; ausente si el servidor aún no la publica. */
+  sincronizadoEn?: string | null;
 }
 
 export interface ApiResponse<T> {
@@ -440,12 +442,15 @@ export interface UserBody {
   roles: string[];
 }
 
+/** Clasificación del insumo: decide en qué filtro del inventario sale. */
+export type TipoInsumo = 'FLOR' | 'INSUMO';
+
 export interface InventoryItem {
   id: string;
   nombre: string;
   stockActual: number;
   stockMinimo: number;
-  sucursal: string;
+  tipo: TipoInsumo;
   sumaAlCosto: boolean;
   unidadMedida: string;
   precioCosto: number;
@@ -560,7 +565,6 @@ export interface InventoryKpis {
   totalRegistros: number;
   bajoMinimo: number;
   sumaAlCosto: number;
-  sucursales: number;
 }
 
 export interface ProductKpis {

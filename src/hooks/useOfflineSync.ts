@@ -6,8 +6,8 @@ import { idDesdeJwt } from '../utils/auth';
 import {
   obtenerPendientes,
   eliminarVenta,
-  actualizarVenta,
-  contarPendientes,
+  modificarVenta,
+  obtenerVenta,
   COLA_OFFLINE_CAMBIO,
   type OfflineSale,
 } from '../services/offlineSalesQueue';
@@ -23,8 +23,7 @@ type ResultadoEnvio = 'ok' | 'reintentar' | 'sin-sesion';
 async function enviarVenta(sale: OfflineSale): Promise<ResultadoEnvio> {
   try {
     // Cliente `api`: pone el accessToken y renueva la sesión en 401 con su interceptor.
-    // Todo lo que está en esta cola llegó por un fallo de red: el backend la acepta
-    // aunque ya no haya existencias y deja constancia.
+    // Todo lo que está en esta cola llegó por un fallo de red y se envía marcado como tal.
     await api.post('/api/orders/physical', {
       ...sale.payload,
       idLocalOffline: sale.idLocalOffline,
@@ -41,8 +40,12 @@ async function enviarVenta(sale: OfflineSale): Promise<ResultadoEnvio> {
     if (status === 401) return 'sin-sesion';
     if (status >= 400 && status !== 408 && status !== 429) {
       const data = isAxiosError(error) ? error.response?.data : undefined;
-      const mensaje = typeof data?.message === 'string' ? data.message : '';
-      await actualizarVenta({ ...sale, intentos: sale.intentos + 1, error: `HTTP ${status}: ${mensaje}` });
+      // La validación automática del servidor no trae `message`, sino `errors` por campo.
+      const mensaje = typeof data?.message === 'string' && data.message
+        ? data.message
+        : Object.values((data?.errors ?? {}) as Record<string, string[]>).flat()[0]
+          ?? `El servidor la rechazó (${status}).`;
+      await modificarVenta(sale.idLocalOffline, (v) => ({ ...v, intentos: v.intentos + 1, error: mensaje }));
     }
     return 'reintentar';
   }
@@ -51,12 +54,19 @@ async function enviarVenta(sale: OfflineSale): Promise<ResultadoEnvio> {
 export function useOfflineSync() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [pendingCount, setPendingCount] = useState(0);
+  // Rechazadas por el servidor: necesitan que alguien las corrija, no se están sincronizando.
+  const [rechazadasCount, setRechazadasCount] = useState(0);
   // Dueño de la sesión activa (claim `sub`, el mismo que usa el servidor para atribuir la venta).
   const { token } = useAuth();
   const usuarioId = idDesdeJwt(token);
 
   const refreshCount = useCallback(async () => {
-    try { setPendingCount(await contarPendientes(usuarioId)); } catch { /* IndexedDB unavailable */ }
+    try {
+      const ventas = await obtenerPendientes(usuarioId);
+      const rechazadas = ventas.filter((v) => v.error).length;
+      setRechazadasCount(rechazadas);
+      setPendingCount(ventas.length - rechazadas);
+    } catch { /* IndexedDB unavailable */ }
   }, [usuarioId]);
 
   const syncAll = useCallback(async () => {
@@ -69,11 +79,13 @@ export function useOfflineSync() {
         (a, b) => new Date(a.creadoEn).getTime() - new Date(b.creadoEn).getTime(),
       );
       for (const sale of ordenadas) {
-        if (sale.intentos >= MAX_RETRIES) continue;
+        // Se relee: pudo empezar a corregirse o enviarse desde que se armó la lista.
+        const vigente = await obtenerVenta(sale.idLocalOffline);
+        if (!vigente || vigente.enCorreccion || vigente.intentos >= MAX_RETRIES) continue;
         // La sesión pudo cambiar a mitad de la ronda (p. ej. cierre de sesión): se comprueba antes
         // de cada envío para no mandar la venta de A con el token de B.
         if (idDesdeJwt(localStorage.getItem('accessToken')) !== usuarioId) break;
-        const resultado = await enviarVenta(sale);
+        const resultado = await enviarVenta(vigente);
         if (resultado === 'ok') {
           await eliminarVenta(sale.idLocalOffline);
         } else if (resultado === 'sin-sesion' || !navigator.onLine) {
@@ -109,5 +121,5 @@ export function useOfflineSync() {
     };
   }, [syncAll, refreshCount]);
 
-  return { isOnline, pendingCount, syncAll, refreshCount };
+  return { isOnline, pendingCount, rechazadasCount, syncAll, refreshCount };
 }

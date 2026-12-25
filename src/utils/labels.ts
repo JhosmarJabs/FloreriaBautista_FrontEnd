@@ -211,3 +211,25 @@ export function estadoPedido(raw?: string | null): EstadoPedidoUi {
 export function estadoPedidoLabel(raw?: string | null): string {
   return estadoPedido(raw).label;
 }
+
+/**
+ * Nombre visible del tipo de producto. El valor guardado (`ARREGLO_FLORAL`) es
+ * la clave de los filtros y de `?categoria=`: se traduce solo al pintarlo.
+ */
+const TIPO_PRODUCTO: Record<string, string> = {
+  ARREGLO_FLORAL: 'Arreglo floral',
+  RAMO: 'Ramo',
+  'RAMO EXPRESS': 'Ramo express',
+  FLORES_CORTE: 'Flores de corte',
+  PLANTA: 'Planta',
+  INSUMOS: 'Insumos',
+  ACCESORIOS: 'Accesorios',
+};
+
+export function tipoProductoLabel(raw?: string | null): string {
+  if (!raw) return '';
+  const conocido = TIPO_PRODUCTO[raw];
+  if (conocido) return conocido;
+  const texto = raw.replace(/_/g, ' ').toLowerCase();
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}

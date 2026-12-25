@@ -115,7 +115,7 @@ function InventorySearch({ onSelect }: { onSelect: (item: InventoryItem) => void
             >
               <div>
                 <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{item.nombre}</p>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500">{item.sucursal} · {item.unidadMedida}</p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500">{item.tipo} · {item.unidadMedida}</p>
               </div>
               <div className="text-right shrink-0 ml-4">
                 <p className="text-xs font-black text-slate-700 dark:text-slate-300">${item.precioCosto.toFixed(2)}</p>

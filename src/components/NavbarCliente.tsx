@@ -167,7 +167,7 @@ export function NavbarCliente() {
               </Link>
 
               {/* Notifications */}
-              <Link to="/notificaciones">
+              <Link to="/notificaciones" className="flex">
                 <motion.button
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}

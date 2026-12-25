@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Package, Save, AlertCircle, CheckCircle2, Loader2, RefreshCw, Trash2, Star } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AdminService } from '../../services/adminService';
-import { ProductBody } from '../../types';
+import { ProductBody, TipoInsumo } from '../../types';
 import { FadeIn, AnimatedButton } from '../../components/Animations';
 import ImageUploader from '../../components/ImageUploader';
 import { uploadToCloudinary } from '../../services/cloudinaryService';
@@ -21,7 +21,7 @@ function FieldLabel({ children, hint, required }: { children: React.ReactNode; h
   return (
     <div className="mb-1.5">
       <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-        {children}{required && <span className="text-rose-400"> *</span>}
+        {children}{required && <span className="text-rose-400">{'\u00A0*'}</span>}
       </label>
       {hint && <p className="text-[11px] font-normal normal-case text-slate-400 dark:text-slate-500 mt-0.5">{hint}</p>}
     </div>
@@ -39,7 +39,7 @@ function GroupCard({ title, children }: { title: string; children: React.ReactNo
 
 type FormState = {
   nombre: string;
-  sucursal: string;
+  tipo: TipoInsumo | ''; // '' = todavía no se elige
   stockActual: string;
   stockMinimo: string;
   unidadMedida: string;
@@ -65,7 +65,7 @@ export default function AdminNewInsumoPage() {
 
   const [form, setForm] = useState<FormState>({
     nombre:         '',
-    sucursal:       'Sucursal Principal',
+    tipo:           '',
     stockActual:    '0',
     stockMinimo:    '10',
     unidadMedida:   'PIEZA',
@@ -100,7 +100,7 @@ export default function AdminNewInsumoPage() {
           if (item) {
             setForm({
               nombre:       item.nombre,
-              sucursal:     item.sucursal,
+              tipo:         item.tipo ?? '',
               stockActual:  String(item.stockActual),
               stockMinimo:  String(item.stockMinimo),
               unidadMedida: item.unidadMedida,
@@ -147,7 +147,7 @@ export default function AdminNewInsumoPage() {
   const validate = (): boolean => {
     const newErrors: FieldError = {};
     if (!form.nombre.trim())   newErrors.nombre      = 'El nombre es obligatorio';
-    if (!form.sucursal.trim()) newErrors.sucursal    = 'La sucursal es obligatoria';
+    if (!form.tipo)            newErrors.tipo        = 'Elige si es flor o insumo';
     
     const actual = parseInt(form.stockActual);
     if (isNaN(actual) || actual < 0) newErrors.stockActual = 'Stock inválido';
@@ -189,7 +189,7 @@ export default function AdminNewInsumoPage() {
         nombre:         form.nombre.trim(),
         stockActual:    parseInt(form.stockActual),
         stockMinimo:    parseInt(form.stockMinimo),
-        sucursal:       form.sucursal,
+        tipo:           form.tipo,
         sumaAlCosto:    form.sumaAlCosto,
         unidadMedida:   form.unidadMedida,
         precioCosto:    parseFloat(form.precioCosto) || 0,
@@ -224,7 +224,7 @@ export default function AdminNewInsumoPage() {
   };
 
   const handleDelete = async () => {
-    if (!id || !window.confirm('¿Estás seguro de desactivar este insumo? No se borrarán los registros históricos, pero ya no aparecerá en el inventario activo.')) return;
+    if (!id || !window.confirm('¿Eliminar este insumo? Dejará de aparecer en el inventario. Su historial de movimientos se conserva.')) return;
     try {
       setSaving(true);
       await AdminService.deleteInventoryItem(id);
@@ -268,15 +268,15 @@ export default function AdminNewInsumoPage() {
         animate={{ opacity: 1, scale: 1 }}
         className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-2xl shadow-sm overflow-hidden flex flex-col">
 
-        <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/60 flex items-center justify-between">
+        <div className="px-6 py-3 border-b border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Configuración de inventario</p>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               onClick={() => setForm(prev => ({ ...prev, esFlorPrimaria: !prev.esFlorPrimaria }))}
               className="flex items-center gap-2 cursor-pointer group"
             >
-              <span className={`text-xs font-bold uppercase tracking-widest flex items-center gap-1 transition-colors ${form.esFlorPrimaria ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-amber-700 dark:group-hover:text-amber-300'}`}>
+              <span className={`text-xs font-bold uppercase tracking-widest whitespace-nowrap flex items-center gap-1 transition-colors ${form.esFlorPrimaria ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-amber-700 dark:group-hover:text-amber-300'}`}>
                 <Star className={`w-4 h-4 ${form.esFlorPrimaria ? 'fill-amber-400 text-amber-400' : ''}`} /> Flor Primaria
               </span>
             </button>
@@ -287,7 +287,7 @@ export default function AdminNewInsumoPage() {
                 onChange={(e) => setForm(prev => ({ ...prev, sumaAlCosto: e.target.checked }))}
                 className="size-4 rounded border-slate-300 dark:border-slate-600 text-blue-600 focus:ring-blue-500 bg-white dark:bg-slate-900"
               />
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors uppercase tracking-widest">Suma al costo</span>
+              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors uppercase tracking-widest whitespace-nowrap">Suma al costo</span>
             </label>
           </div>
         </div>
@@ -305,7 +305,7 @@ export default function AdminNewInsumoPage() {
                   type="text"
                   value={form.nombre}
                   onChange={set('nombre')}
-                  className={`${inputBase} ${errors.nombre ? 'border-rose-400 focus:ring-rose-500/20 focus:border-rose-400' : ''}`}
+                  className={`${inputBase} ${errors.nombre ? 'border-rose-400! focus:ring-rose-500/20 focus:border-rose-400' : ''}`}
                   placeholder="Ej. Espuma floral verde, Cinta dorada, Base cerámica..."
                 />
                 {errors.nombre && (
@@ -315,22 +315,28 @@ export default function AdminNewInsumoPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                {/* Sucursal */}
-                <div>
-                  <FieldLabel required hint="Sucursal o almacén donde se guarda">¿Dónde se guarda?</FieldLabel>
+              <div className="grid grid-cols-2 gap-x-4">
+                {/* Tipo */}
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
+                  <FieldLabel required hint="Sirve para separar flores de insumos">¿Qué tipo es?</FieldLabel>
                   <select
-                    value={form.sucursal}
-                    onChange={set('sucursal')}
-                    className={`${inputBase} ${errors.sucursal ? 'border-rose-400' : ''}`}
+                    value={form.tipo}
+                    onChange={set('tipo')}
+                    className={`${inputBase} ${errors.tipo ? 'border-rose-400!' : ''}`}
                   >
-                    <option value="Sucursal Principal">Sucursal Principal</option>
-                    <option value="Almacen">Almacén</option>
+                    <option value="" disabled>Elige</option>
+                    <option value="FLOR">Flor</option>
+                    <option value="INSUMO">Insumo</option>
                   </select>
+                  {errors.tipo && (
+                    <p className="mt-1 text-xs text-rose-500 flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3 shrink-0" />{errors.tipo}
+                    </p>
+                  )}
                 </div>
 
                 {/* Unidad de Medida */}
-                <div>
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel required hint="Ej. pieza, metro, paquete...">¿Cómo se mide o se cuenta?</FieldLabel>
                   <select
                     value={form.unidadMedida}
@@ -343,31 +349,31 @@ export default function AdminNewInsumoPage() {
             </GroupCard>
 
             <GroupCard title="Inventario y costo">
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-3 gap-x-4">
                 {/* Stock Actual */}
-                <div>
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel required hint="Cantidad disponible ahora">¿Cuántos hay?</FieldLabel>
                   <input
                     type="number"
                     value={form.stockActual}
                     onChange={set('stockActual')}
-                    className={`${inputBase} ${errors.stockActual ? 'border-rose-400' : ''}`}
+                    className={`${inputBase} ${errors.stockActual ? 'border-rose-400!' : ''}`}
                   />
                 </div>
 
                 {/* Stock Mínimo */}
-                <div>
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel required hint="Si baja de aquí, se avisa">¿Cuándo avisar?</FieldLabel>
                   <input
                     type="number"
                     value={form.stockMinimo}
                     onChange={set('stockMinimo')}
-                    className={`${inputBase} ${errors.stockMinimo ? 'border-rose-400' : ''}`}
+                    className={`${inputBase} ${errors.stockMinimo ? 'border-rose-400!' : ''}`}
                   />
                 </div>
 
                 {/* Precio Costo */}
-                <div>
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel required hint="Costo por unidad de uso (vara, flor, gramo...)">¿Cuánto cuesta cada uno?</FieldLabel>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 dark:text-slate-500 text-xs">$</span>
@@ -384,7 +390,7 @@ export default function AdminNewInsumoPage() {
                     <button
                       type="button"
                       onClick={aplicarCostoCalculado}
-                      className="mt-1 text-[11px] font-bold text-blue-500 dark:text-blue-400 hover:underline"
+                      className="justify-self-start mt-1 text-[11px] font-bold text-blue-500 dark:text-blue-400 hover:underline"
                     >
                       Usar calculado: ${costoCalculado.toFixed(4)} (precio de compra ÷ rendimiento)
                     </button>
@@ -399,8 +405,8 @@ export default function AdminNewInsumoPage() {
                 flor, el sistema usa esta estimación y la recalibra sola con cada recepción y cada
                 conteo físico.
               </p>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
+              <div className="grid grid-cols-2 gap-x-4">
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel hint="Ej. ROLLO, CAJA, PAQUETE (deja vacío si se compra igual que se usa)">¿En qué unidad se compra?</FieldLabel>
                   <input
                     type="text"
@@ -410,7 +416,7 @@ export default function AdminNewInsumoPage() {
                     placeholder="Ej. ROLLO"
                   />
                 </div>
-                <div>
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel hint={`Ej. 1 ${form.unidadCompra.trim() || 'unidad de compra'} rinde...`}>
                     ¿Cuántas unidades de uso rinde?
                   </FieldLabel>
@@ -424,8 +430,8 @@ export default function AdminNewInsumoPage() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
+              <div className="grid grid-cols-2 gap-x-4">
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel hint="Precio pagado por 1 unidad de compra (opcional)">¿Cuánto costó comprarlo?</FieldLabel>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 dark:text-slate-500 text-xs">$</span>
@@ -439,7 +445,7 @@ export default function AdminNewInsumoPage() {
                     />
                   </div>
                 </div>
-                <div>
+                <div className="grid grid-cols-1 grid-rows-subgrid row-span-3">
                   <FieldLabel hint="% que se espera perder al manipularlo (se rompe, se maltrata al armar)">
                     ¿Qué % se pierde al usarlo?
                   </FieldLabel>

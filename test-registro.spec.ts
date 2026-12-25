@@ -18,8 +18,8 @@ test('Registro de nuevo insumo rados', async ({ page }) => {
   // 5. Llenar el formulario
   await page.fill('input[placeholder*="Ej. Espuma floral"]', 'rados');
   
-  // 6. Seleccionar sucursal (usando el nuevo select)
-  await page.selectOption('select', { label: 'Sucursal Principal' });
+  // 6. Elegir el tipo (primer select del formulario)
+  await page.selectOption('select', { label: 'Insumo' });
   
   // 7. Subir imagen
   // Nota: El componente ImageUploader suele tener un input file invisible

@@ -43,7 +43,7 @@ export default function EmployeeLayout({ children, user }: EmployeeLayoutProps) 
   }, [location.pathname]);
   const [showError, setShowError] = useState(false);
   const [notifNoLeidas, setNotifNoLeidas] = useState(0);
-  const { isOnline, pendingCount } = useOfflineSync();
+  const { isOnline, pendingCount, rechazadasCount } = useOfflineSync();
   // La tienda puede no responder aunque haya red: también es "sin conexión".
   const { servidor } = useEstadoConexion();
   const sinConexionTienda = isOnline && servidor === 'inaccesible';
@@ -322,6 +322,16 @@ export default function EmployeeLayout({ children, user }: EmployeeLayoutProps) 
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
                 Sincronizando {pendingCount}
               </span>
+            )}
+            {rechazadasCount > 0 && (
+              <Link
+                to="/empleado/registrar-pedido"
+                aria-label={`${rechazadasCount} ${rechazadasCount === 1 ? 'venta' : 'ventas'} sin enviar por corregir`}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider whitespace-nowrap bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 rounded-full"
+              >
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                {rechazadasCount}<span className="hidden sm:inline"> por corregir</span>
+              </Link>
             )}
           </div>
           <div className="flex items-center gap-4 md:gap-8 flex-shrink-0">

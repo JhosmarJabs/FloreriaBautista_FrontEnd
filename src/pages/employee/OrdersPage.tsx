@@ -39,9 +39,11 @@ const SIGUIENTE_ESTADO: Record<string, string | null> = {
 const ESTADOS_FINALIZADOS = ['ENTREGADO', 'CANCELADO', 'NO_COMPLETADO'];
 
 const datasetConfig = {
+  // El servidor recorta `size` a 100; el alcance del empleado (sus pedidos del día) cabe en una página.
+  // La marca es SIEMPRE la del servidor: sin ella ('') el hook hace recarga completa en vez del delta.
   cargarTodo: async () => {
-    const res = await AdminService.getAdminOrders({ size: 500 });
-    return { items: res.data.items, sincronizadoEn: new Date().toISOString() };
+    const res = await AdminService.getAdminOrders({ size: 100 }, { forzar: true });
+    return { items: res.data.items, sincronizadoEn: res.data.sincronizadoEn ?? '' };
   },
   cargarDelta: AdminService.getOrdersDelta,
   getId: (o: Order) => o.id,
@@ -53,13 +55,14 @@ function estiloDe(estado: string) {
 }
 
 export default function OrdersPage() {
-  const { datos: orders, cargando: loading, error, recargarCompleto, aplicarParche } = useDatasetEnMemoria(datasetConfig);
+  const { datos: orders, cargando: loading, sincronizando, error, recargarCompleto, sincronizarDelta, aplicarParche } = useDatasetEnMemoria(datasetConfig);
   const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
   const [confirmOrder, setConfirmOrder] = useState<Order | null>(null);
   const { showToast } = useToast();
 
   const [statusFilter, setStatusFilter] = useState('ACTIVOS');
 
+  // «Cargar de nuevo» tras un error: recarga completa. El ↻ trae solo lo nuevo (delta).
   const loadData = useCallback(() => recargarCompleto(), [recargarCompleto]);
 
   // Paso 1: el boton solo abre el modal de confirmacion (evita avances accidentales)
@@ -146,10 +149,12 @@ export default function OrdersPage() {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={loadData}
-            className="p-2.5 bg-white border border-slate-100 rounded-xl text-[#1e3a5f] hover:bg-slate-50 transition-colors shadow-sm"
+            onClick={sincronizarDelta}
+            disabled={loading || sincronizando}
+            title="Actualizar"
+            className="p-2.5 bg-white border border-slate-100 rounded-xl text-[#1e3a5f] hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-60"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className={`w-4 h-4 ${loading || sincronizando ? 'animate-spin' : ''}`} />
           </button>
           <div className="flex items-center gap-2 bg-blue-50 text-[#1e3a5f] px-4 py-2 rounded-xl border border-blue-100 shadow-sm">
             <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />

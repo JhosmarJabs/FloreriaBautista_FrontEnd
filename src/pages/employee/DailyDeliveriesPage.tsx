@@ -23,6 +23,7 @@ import { OrderDetail } from '../../types';
 import { useToast } from '../../hooks/useToast';
 import { parseApiDate } from '../../utils/date';
 import { ESTADO_PEDIDO, estadoPedidoLabel } from '../../utils/labels';
+import { direccionLegible, recogeEnSucursal } from '../../utils/ventaPersonal';
 import AvisoAlcanceEmpleado from '../../components/AvisoAlcanceEmpleado';
 
 // Estados de una entrega dentro de la maquina de estados del backend
@@ -40,9 +41,7 @@ const SIGUIENTE_ESTADO: Record<string, string | null> = {
 
 function formatDireccion(d?: OrderDetail['direccion']): string {
   if (!d) return 'Entrega en tienda / Sin domicilio';
-  return [d.calle, d.colonia, d.municipio, d.estado, d.cp ? `C.P. ${d.cp}` : null]
-    .filter(Boolean)
-    .join(', ');
+  return direccionLegible(d, ['estado', 'cp']);
 }
 
 function formatHora(order: OrderDetail): string {
@@ -128,7 +127,12 @@ export default function DailyDeliveriesPage() {
     try {
       // Consumo: avanzar el estado del pedido en el backend real
       await AdminService.updateAdminOrderStatus(order.id, siguiente);
-      showToast(`Entrega actualizada a ${estadoPedidoLabel(siguiente)}`, 'success');
+      showToast(
+        siguiente === 'EN_RUTA' && recogeEnSucursal(order.direccion)
+          ? 'Pedido listo para recoger'
+          : `Entrega actualizada a ${estadoPedidoLabel(siguiente)}`,
+        'success',
+      );
 
       setDeliveries(prev =>
         siguiente === 'ENTREGADO'
@@ -258,6 +262,8 @@ export default function DailyDeliveriesPage() {
               const enRuta = delivery.estadoPedido === 'EN_RUTA';
               const siguiente = SIGUIENTE_ESTADO[delivery.estadoPedido];
               const isUpdating = updatingId === delivery.id;
+              // Lo recoge el cliente: avanza por los mismos estados, pero no sale a ruta.
+              const enSucursal = recogeEnSucursal(delivery.direccion);
               return (
                 <motion.div
                 layout
@@ -277,7 +283,7 @@ export default function DailyDeliveriesPage() {
                       {(delivery.nombreCliente || 'C').slice(0, 1).toUpperCase()}
                     </span>
                     <div className={`absolute top-3 left-3 px-3 py-1 ${enRuta ? 'bg-[#1e3a5f]' : 'bg-[#eab308]'} text-white text-[8px] font-black uppercase tracking-widest rounded-full shadow-lg border border-white/20`}>
-                      {enRuta ? 'En ruta' : 'Por salir'}
+                      {enSucursal ? (enRuta ? 'Listo' : 'En sucursal') : enRuta ? 'En ruta' : 'Por salir'}
                     </div>
                   </div>
 
@@ -310,7 +316,7 @@ export default function DailyDeliveriesPage() {
                             <MapPin className="w-5 h-5 text-[#eab308]" />
                           </div>
                           <div>
-                            <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">Destino de Entrega</p>
+                            <p className="text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-widest">{enSucursal ? 'Recoge el cliente' : 'Destino de Entrega'}</p>
                             <p className="text-[11px] font-bold text-[#1e3a5f] dark:text-slate-300 mt-1 leading-tight">{formatDireccion(delivery.direccion)}</p>
                             {delivery.direccion?.referencias && (
                               <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1 leading-tight italic">Ref: {delivery.direccion.referencias}</p>
@@ -336,8 +342,8 @@ export default function DailyDeliveriesPage() {
                         disabled={enRuta || isUpdating || !siguiente}
                         className={`flex-1 min-w-[120px] flex items-center justify-center h-10 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] transition-all border ${enRuta ? 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-900 dark:text-slate-600 dark:border-slate-700' : 'bg-[#1e3a5f] text-white hover:bg-[#eab308] hover:text-[#1e3a5f] shadow-xl shadow-blue-900/10 active:scale-95'}`}
                       >
-                        {isUpdating && !enRuta ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <Truck className="w-3.5 h-3.5 mr-2" />}
-                        {enRuta ? 'En ruta' : 'Iniciar Ruta'}
+                        {isUpdating && !enRuta ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : enSucursal ? <Package className="w-3.5 h-3.5 mr-2" /> : <Truck className="w-3.5 h-3.5 mr-2" />}
+                        {enSucursal ? (enRuta ? 'Listo para recoger' : 'Marcar listo') : enRuta ? 'En ruta' : 'Iniciar Ruta'}
                       </button>
                       <button
                         onClick={() => handleStatusUpdate(delivery)}

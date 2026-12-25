@@ -11,6 +11,7 @@ import { parseApiDate } from '../../utils/date';
 import { extractApiError } from '../../utils/apiError';
 import { MOTIVO_CANCELACION_OBLIGATORIO, pedirMotivoCancelacion } from '../../utils/cancelacionPedido';
 import { ESTADO_PEDIDO, SIGUIENTE_ESTADO, type EstadoPedido } from '../../utils/labels';
+import { direccionLegible, recogeEnSucursal } from '../../utils/ventaPersonal';
 
 // Estos son los estados reales que maneja el backend (ver Transiciones en OrderService.cs).
 // Etiqueta y color salen de utils/labels.ts: aquí solo se arma el paso del stepper.
@@ -267,7 +268,7 @@ export default function AdminOrderDetailPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <span className={lbl}>Tipo de entrega</span>
-                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{order.tipoEntrega || 'Domicilio'}</p>
+                <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{recogeEnSucursal(order.direccion) ? 'Recoge en sucursal' : order.tipoEntrega || 'Domicilio'}</p>
               </div>
               <div>
                 <span className={lbl}>Fecha de entrega</span>
@@ -278,7 +279,7 @@ export default function AdminOrderDetailPage() {
                   <span className={lbl}>Dirección</span>
                   <p className="text-sm text-slate-700 dark:text-slate-300 flex items-start gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5" />
-                    {`${order.direccion.calle}, ${order.direccion.colonia}, ${order.direccion.municipio}, ${order.direccion.estado}`}
+                    {direccionLegible(order.direccion, ['estado'])}
                   </p>
                 </div>
               )}
@@ -319,7 +320,7 @@ export default function AdminOrderDetailPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-50 dark:divide-slate-700/50">
                     {order.items.map(item => (
-                      <tr key={item.productoId} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
+                      <tr key={`${item.productoId}|${item.precioUnitario}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-700/30">
                         <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-200">{item.productoNombre}</td>
                         <td className="px-4 py-3 text-center text-slate-600 dark:text-slate-400">{item.cantidad}</td>
                         <td className="px-4 py-3 text-right text-slate-500 dark:text-slate-500 text-xs">

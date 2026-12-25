@@ -151,12 +151,11 @@ export default function AdminInventoryPage() {
       </FadeIn>
 
       {/* ── KPI Stats ── */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
           { label: 'Total registros', value: cargando || !kpis ? '—' : String(kpis.totalRegistros), icon: <TrendingUp />, color: 'text-blue-700 dark:text-blue-300', bg: 'bg-blue-100/70 dark:bg-blue-500/20', border: 'border-blue-200 dark:border-blue-500/40', trend: 'en inventario' },
           { label: 'Bajo mínimo', value: cargando || !kpis ? '—' : String(kpis.bajoMinimo), icon: <AlertTriangle />, color: 'text-rose-700 dark:text-rose-300', bg: 'bg-rose-100/70 dark:bg-rose-500/20', border: 'border-rose-200 dark:border-rose-500/40', trend: 'requieren reposición' },
           { label: 'Suma al costo', value: cargando || !kpis ? '—' : String(kpis.sumaAlCosto), icon: <ArrowUpRight />, color: 'text-emerald-700 dark:text-emerald-300', bg: 'bg-emerald-100/70 dark:bg-emerald-500/20', border: 'border-emerald-200 dark:border-emerald-500/40', trend: 'afectan costo base' },
-          { label: 'Sucursales', value: cargando || !kpis ? '—' : String(kpis.sucursales), icon: <Boxes />, color: 'text-amber-700 dark:text-amber-300', bg: 'bg-amber-100/70 dark:bg-amber-500/20', border: 'border-amber-200 dark:border-amber-500/40', trend: 'con insumos activos' },
         ].map((s, i) => (
           <div key={i} className={`relative overflow-hidden rounded-2xl border ${s.border} ${s.bg} p-5`}>
             <div className="relative z-10 flex flex-col justify-between h-full">
@@ -205,13 +204,13 @@ export default function AdminInventoryPage() {
           </AnimatePresence>
         </div>
 
-        <button onClick={() => sincronizarDelta()} disabled={cargando || sincronizando} className="flex items-center gap-2 px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-all text-slate-600 dark:text-slate-400">
+        <button aria-label="Sincronizar cambios" title="Sincronizar cambios" onClick={() => sincronizarDelta()} disabled={cargando || sincronizando} className="flex items-center gap-2 px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-all text-slate-600 dark:text-slate-400">
           <RefreshCw className={`w-4 h-4 ${cargando || sincronizando ? 'animate-spin' : ''}`} />
         </button>
 
         <div className="flex bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1.5 rounded-xl ml-auto">
-          <button onClick={() => setViewMode('table')} className={`p-1.5 rounded-lg ${viewMode === 'table' ? 'bg-white dark:bg-slate-800 text-blue-500 shadow-sm' : 'text-slate-400'}`}><List className="w-4 h-4" /></button>
-          <button onClick={() => setViewMode('grid')} className={`p-1.5 rounded-lg ${viewMode === 'grid' ? 'bg-white dark:bg-slate-800 text-blue-500 shadow-sm' : 'text-slate-400'}`}><LayoutGrid className="w-4 h-4" /></button>
+          <button aria-label="Ver como tabla" title="Ver como tabla" onClick={() => setViewMode('table')} className={`p-1.5 rounded-lg ${viewMode === 'table' ? 'bg-white dark:bg-slate-800 text-blue-500 shadow-sm' : 'text-slate-400'}`}><List className="w-4 h-4" /></button>
+          <button aria-label="Ver como cuadrícula" title="Ver como cuadrícula" onClick={() => setViewMode('grid')} className={`p-1.5 rounded-lg ${viewMode === 'grid' ? 'bg-white dark:bg-slate-800 text-blue-500 shadow-sm' : 'text-slate-400'}`}><LayoutGrid className="w-4 h-4" /></button>
         </div>
       </motion.div>
 
@@ -239,7 +238,7 @@ export default function AdminInventoryPage() {
                       <SortableColumnHeader label="Artículo" field="nombre" sortConfig={sortConfig} onToggle={toggleSort} className="px-6 py-4" />
                       <SortableColumnHeader label="Unidad" field="unidadMedida" sortConfig={sortConfig} onToggle={toggleSort} className="px-6 py-4" />
                       <SortableColumnHeader label="Costo" field="precioCosto" sortConfig={sortConfig} onToggle={toggleSort} className="px-6 py-4" />
-                      <SortableColumnHeader label="Tipo" field="sucursal" sortConfig={sortConfig} onToggle={toggleSort} className="px-6 py-4" />
+                      <SortableColumnHeader label="Tipo" field="tipo" sortConfig={sortConfig} onToggle={toggleSort} className="px-6 py-4" />
                       <SortableColumnHeader label="Stock" field="stockActual" sortConfig={sortConfig} onToggle={toggleSort} className="px-6 py-4" />
                       <SortableColumnHeader label="Mínimo" field="stockMinimo" sortConfig={sortConfig} onToggle={toggleSort} className="px-6 py-4" />
                       <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Reabastecimiento</th>
@@ -265,7 +264,7 @@ export default function AdminInventoryPage() {
                           </td>
                           <td className="px-6 py-4"><span className={`text-[9px] font-black uppercase px-2 py-1 rounded-md border ${getUnitStyle(item.unidadMedida)}`}>{item.unidadMedida ?? '—'}</span></td>
                           <td className="px-6 py-4 text-sm font-black text-slate-900 dark:text-white">${item.precioCosto.toFixed(2)}</td>
-                          <td className="px-6 py-4 text-xs font-semibold text-slate-500">{item.sucursal}</td>
+                          <td className="px-6 py-4 text-xs font-semibold text-slate-500">{item.tipo}</td>
                           <td className="px-6 py-4 text-lg font-black text-slate-900 dark:text-white">{item.stockActual}</td>
                           <td className="px-6 py-4 text-xs text-slate-400">{item.stockMinimo}</td>
                           <td className="px-6 py-4">
@@ -273,7 +272,7 @@ export default function AdminInventoryPage() {
                           </td>
                           <td className="px-6 py-4"><span className={`px-2.5 py-1 rounded-full text-[9px] font-black uppercase border ${s.bg} ${s.color} ${s.border}`}>{s.label}</span></td>
                           <td className="px-6 py-4">
-                            <button onClick={() => navigate(`/admin/inventario/editar/${item.id}`)} className="p-2 text-slate-400 hover:text-blue-600 rounded-xl transition-all"><Edit3 className="w-4 h-4" /></button>
+                            <button aria-label={`Editar ${item.nombre?.trim() || `insumo #${item.id.slice(0, 8).toUpperCase()}`}`} title="Editar insumo" onClick={() => navigate(`/admin/inventario/editar/${item.id}`)} className="p-2 text-slate-400 hover:text-blue-600 rounded-xl transition-all"><Edit3 className="w-4 h-4" /></button>
                           </td>
                         </tr>
                       );

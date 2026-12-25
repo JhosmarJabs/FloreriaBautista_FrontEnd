@@ -14,11 +14,48 @@ import { parseApiDate, todayISO } from '../../utils/date';
 import { ESTADO_PEDIDO, type EstadoPedidoUi } from '../../utils/labels';
 import { useLocalSort } from '../../hooks/useLocalSort';
 import { SortableColumnHeader } from '../../components/SortableColumnHeader';
+import { useDatasetEnMemoria } from '../../hooks/useDatasetEnMemoria';
 
 const ESTADOS = [
   '', 'PENDIENTE_VALIDACION', 'EN_PREPARACION', 'EN_RUTA', 'ENTREGADO', 'CANCELADO', 'PENDIENTE_ANULACION', 'NO_COMPLETADO',
 ];
 const PAGE_SIZE = 20;
+
+// El servidor recorta `size` a 100 (PaginarAsync): la carga completa pide páginas de 100.
+const TAMANO_PAGINA_SERVIDOR = 100;
+
+/**
+ * Carga completa de los pedidos activos (decisión 2.3): todas las páginas de
+ * `archivado=false`. La marca es la del servidor en la PRIMERA respuesta (cualquier cambio
+ * posterior lo recoge el delta); si el servidor aún no la publica queda '' y el hook
+ * no guarda copia ni pide delta, nunca se inventa una marca con la hora del navegador.
+ */
+async function cargarPedidosActivos(): Promise<{ items: Order[]; sincronizadoEn: string }> {
+  const items: Order[] = [];
+  let marca = '';
+  for (let page = 1; ; page++) {
+    const res = await AdminService.getAdminOrders(
+      { page, size: TAMANO_PAGINA_SERVIDOR, archivado: false },
+      { forzar: true },
+    );
+    if (page === 1) marca = res.data.sincronizadoEn ?? '';
+    const recibidos = res.data.items ?? [];
+    items.push(...recibidos);
+    // Guarda contra bucle infinito: una página vacía corta la carga.
+    if (recibidos.length === 0 || items.length >= res.data.total) break;
+  }
+  return { items, sincronizadoEn: marca };
+}
+
+/** Conjunto de pedidos activos del ADMIN: sobrevive a la navegación y a F5 (`persistir`). */
+const datasetPedidosActivos = {
+  cargarTodo: cargarPedidosActivos,
+  cargarDelta: AdminService.getOrdersDelta,
+  getId: (o: Order) => o.id,
+  estaActivo: (o: Order) => !o.archivado,
+  clave: 'admin-pedidos-activos',
+  persistir: true,
+};
 
 const ESTADO_STYLE: Record<string, EstadoPedidoUi> = ESTADO_PEDIDO;
 const ESTADOS_CERRADOS = ['ENTREGADO', 'CANCELADO'];
@@ -81,9 +118,10 @@ const ESTADO_SOLICITUD_STYLE: Record<string, { label: string; bg: string; text: 
 
 export default function AdminOrdersListPage() {
   const navigate = useNavigate();
-  const [rawOrders, setRawOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Camino de servidor (filtros de estado/fechas o «Ver Archivo»): consulta directa, sin tocar el almacén.
+  const [pedidosServidor, setPedidosServidor] = useState<Order[]>([]);
+  const [loadingServidor, setLoadingServidor] = useState(false);
+  const [errorServidor, setErrorServidor] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [verArchivo, setVerArchivo] = useState(false);
   const [verLeyenda, setVerLeyenda] = useState(false);
@@ -147,18 +185,46 @@ export default function AdminOrdersListPage() {
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [busqueda, setBusqueda] = useState('');
-  const [total, setTotal] = useState(0);
-  const [sumaTotal, setSumaTotal] = useState<number | undefined>(undefined);
+  const [totalServidor, setTotalServidor] = useState(0);
+  const [sumaTotalServidor, setSumaTotalServidor] = useState<number | undefined>(undefined);
 
   const activeFilters = [estado, desde, hasta, busqueda].filter(Boolean).length;
+
+  // Decisión 2.3: la vista activa sin filtros de servidor sale del almacén (guardado en el navegador);
+  // con filtros de servidor o en «Ver Archivo» se conserva la consulta directa. El hook se monta siempre
+  // (reglas de hooks): lo que cambia según la vista es de dónde salen las filas.
+  const usaAlmacen = !verArchivo && !estado && !desde && !hasta;
+  const {
+    datos: datosAlmacen,
+    cargando: cargandoAlmacen,
+    sincronizando,
+    error: errorAlmacen,
+    recargarCompleto,
+    sincronizarDelta,
+  } = useDatasetEnMemoria<Order>(datasetPedidosActivos);
+
+  // Misma regla de «hoy en adelante» que el servidor (por si el archivador aún no pasó); comparación
+  // de cadenas YYYY-MM-DD, sin new Date() sobre fechaEntrega.
+  const filasAlmacen = useMemo(() => {
+    const hoy = todayISO();
+    return datosAlmacen.filter(o => !o.archivado && (o.fechaEntrega ?? '').slice(0, 10) >= hoy);
+  }, [datosAlmacen]);
+
+  const rawOrders = usaAlmacen ? filasAlmacen : pedidosServidor;
+  const loading = usaAlmacen ? cargandoAlmacen : loadingServidor;
+  const actualizando = loading || (usaAlmacen && sincronizando);
+  // Un fallo del delta con la tabla ya a la vista no la reemplaza por el error.
+  const error = usaAlmacen ? (datosAlmacen.length === 0 ? errorAlmacen : null) : errorServidor;
+  const total = usaAlmacen ? filasAlmacen.length : totalServidor;
+  const sumaTotal = usaAlmacen ? filasAlmacen.reduce((acc, o) => acc + o.total, 0) : sumaTotalServidor;
 
   // FIX-010: solo la última consulta lanzada puede aplicar su respuesta.
   const loadSeq = useRef(0);
 
   const load = useCallback(async (opciones?: { forzar?: boolean }) => {
     const mySeq = ++loadSeq.current;
-    setLoading(true);
-    setError(null);
+    setLoadingServidor(true);
+    setErrorServidor(null);
     try {
       const res = await AdminService.getAdminOrders({
         estado: estado || undefined,
@@ -169,18 +235,29 @@ export default function AdminOrdersListPage() {
         archivado: verArchivo,
       }, { forzar: opciones?.forzar === true });
       if (mySeq !== loadSeq.current) return;
-      setRawOrders(res.data.items);
-      setTotal(res.data.total);
-      setSumaTotal(res.data.sumaTotal);
+      setPedidosServidor(res.data.items);
+      setTotalServidor(res.data.total);
+      setSumaTotalServidor(res.data.sumaTotal);
     } catch (err: any) {
       if (mySeq !== loadSeq.current) return;
-      setError(err.message || 'Error al cargar pedidos');
+      setErrorServidor(err.message || 'Error al cargar pedidos');
     } finally {
-      if (mySeq === loadSeq.current) setLoading(false);
+      if (mySeq === loadSeq.current) setLoadingServidor(false);
     }
   }, [estado, desde, hasta, verArchivo]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (usaAlmacen) {
+      // Vuelta a la vista del almacén: una respuesta tardía del camino de servidor no puede pisarla.
+      loadSeq.current++;
+      return;
+    }
+    load();
+  }, [usaAlmacen, load]);
+
+  // «Actualizar»: delta en la vista del almacén; consulta forzada al servidor en la otra.
+  const actualizar = () => (usaAlmacen ? sincronizarDelta() : load({ forzar: true }));
+  const cargarDeNuevo = () => (usaAlmacen ? recargarCompleto() : load({ forzar: true }));
 
   const clearFilters = () => { setEstado(''); setDesde(''); setHasta(''); setBusqueda(''); setPage(1); };
 
@@ -239,9 +316,9 @@ export default function AdminOrdersListPage() {
               <Archive className="w-4 h-4" />
               {verArchivo ? 'Ver Pedidos Activos' : 'Ver Archivo'}
             </AnimatedButton>
-            <AnimatedButton onClick={() => load({ forzar: true })} disabled={loading}
+            <AnimatedButton onClick={actualizar} disabled={actualizando}
               className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition-all">
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${actualizando ? 'animate-spin' : ''}`} />
               Actualizar
             </AnimatedButton>
           </div>
@@ -508,7 +585,7 @@ export default function AdminOrdersListPage() {
           <div className="flex-1 flex flex-col items-center justify-center gap-4 py-20">
             <AlertTriangle className="w-12 h-12 text-rose-500" />
             <p className="text-sm font-bold text-slate-500 dark:text-slate-400">{error}</p>
-            <button onClick={() => load({ forzar: true })} className="px-6 py-2 bg-emerald-50 text-emerald-600 font-bold rounded-xl border border-emerald-100">Cargar de nuevo</button>
+            <button onClick={cargarDeNuevo} className="px-6 py-2 bg-emerald-50 text-emerald-600 font-bold rounded-xl border border-emerald-100">Cargar de nuevo</button>
           </div>
         ) : orders.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 text-slate-300 py-20">

@@ -24,6 +24,7 @@ import { useToast } from '../../hooks/useToast';
 import { parseApiDate } from '../../utils/date';
 import { ESTADO_PEDIDO, type EstadoPedido } from '../../utils/labels';
 import { extractApiError } from '../../utils/apiError';
+import { direccionLegible } from '../../utils/ventaPersonal';
 
 // Estados reales del backend (ver Transiciones en Backend/Services/OrderService.cs).
 // Etiqueta y color salen de utils/labels.ts: aquí solo se arma el paso del stepper.
@@ -210,7 +211,7 @@ export default function OrderDetailPage() {
           </div>
           <div className="space-y-2">
             {order.items && order.items.length > 0 ? order.items.map(item => (
-              <div key={item.productoId} className="flex items-center justify-between gap-2 text-sm">
+              <div key={`${item.productoId}|${item.precioUnitario}`} className="flex items-center justify-between gap-2 text-sm">
                 <span className="text-slate-700 dark:text-slate-300 font-semibold truncate">{item.cantidad}x {item.productoNombre}</span>
                 <span className="text-slate-400 dark:text-slate-500 font-bold shrink-0">${item.subtotal.toLocaleString()}</span>
               </div>
@@ -244,7 +245,7 @@ export default function OrderDetailPage() {
             <div className="flex items-start gap-3">
               <MapPin className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
               <p className="text-sm text-slate-600 dark:text-slate-300 font-medium">
-                {order.direccion ? `${order.direccion.calle}, ${order.direccion.colonia}, ${order.direccion.municipio}` : 'Sin dirección registrada'}
+                {order.direccion ? direccionLegible(order.direccion) : 'Sin dirección registrada'}
               </p>
             </div>
             <div className="flex items-center gap-3">

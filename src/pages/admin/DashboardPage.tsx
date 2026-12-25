@@ -148,7 +148,7 @@ export default function DashboardPage() {
     // El cuadro del motivo hace también de confirmación.
     let motivo: string | undefined;
     if (nuevoEstado === 'CANCELADO') {
-      const respuesta = pedirMotivoCancelacion('Si el pedido ya se preparó, el inventario se devuelve.');
+      const respuesta = pedirMotivoCancelacion();
       if (respuesta === null || !respuesta) {
         if (respuesta !== null) showToast(MOTIVO_CANCELACION_OBLIGATORIO, 'error');
         setOpenActionMenu(null);
