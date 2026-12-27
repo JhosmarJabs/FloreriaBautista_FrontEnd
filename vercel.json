@@ -1,4 +1,4 @@
-{  
+{
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
@@ -57,5 +57,8 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
