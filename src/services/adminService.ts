@@ -261,6 +261,17 @@ async function mutate<T>(
   return res.json();
 }
 
+// El servidor envía nombreProducto/productId; las pantallas leen productoNombre/productoId.
+function conNombresDeProducto(res: any) {
+  if (!res?.data?.items) return res;
+  const items = res.data.items.map((i: any) => ({
+    ...i,
+    productoId: i.productoId ?? i.productId,
+    productoNombre: i.productoNombre ?? i.nombreProducto,
+  }));
+  return { ...res, data: { ...res.data, items } };
+}
+
 export const AdminService = {
   // ─── Base de datos ────────────────────────────────────────────
   getDatabaseHealth: async (): Promise<HealthCheckResponse> => {
@@ -957,7 +968,7 @@ export const AdminService = {
   },
 
   getAdminOrderById: async (orderId: string): Promise<SingleResponse<OrderDetail>> => {
-    return cachedGet(`${API_BASE}/orders/${orderId}`, 'Error al obtener orden');
+    return conNombresDeProducto(await cachedGet(`${API_BASE}/orders/${orderId}`, 'Error al obtener orden'));
   },
 
   createPhysicalOrder: async (body: {
@@ -1021,7 +1032,7 @@ export const AdminService = {
       apiCache.invalidate(`${API_BASE}/orders`);
     }
     if (!res.ok) throw new Error(`Error ${res.status}: ${await res.text()}`);
-    return res.json();
+    return conNombresDeProducto(await res.json());
   },
 
   // ─── Flores / Insumos ─────────────────────────────────────────

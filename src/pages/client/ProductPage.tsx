@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, ChevronLeft, Star, Lock, ShoppingCart, MessageCircle, Info, HelpCircle, Loader2, Package } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Lock, ShoppingCart, HelpCircle, Loader2, Package } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCart } from '../../hooks/useCart';
 import { useOfertasVigentes, precioEfectivo, tieneOfertaValida, porcentajeOferta } from '../../hooks/useOfertasVigentes';
@@ -272,14 +272,6 @@ export default function ProductPage() {
               <h1 className="text-5xl lg:text-6xl font-black text-slate-900 dark:text-white mb-4 leading-tight">
                 {product.nombre}
               </h1>
-              <div className="flex items-center gap-4 mb-6">
-                <div className="flex text-yellow-400">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-5 h-5 fill-current" />
-                  ))}
-                </div>
-                <span className="text-sm font-bold text-slate-400 uppercase tracking-widest">(48 Reseñas Verificadas)</span>
-              </div>
               <div className="text-4xl font-black text-slate-900 dark:text-white">
                 {tieneOfertaValida(product, ofertasPorProducto.get(product.id)) ? (
                   <span className="flex items-baseline flex-wrap gap-x-3 gap-y-1">
@@ -302,30 +294,6 @@ export default function ProductPage() {
 
             {/* Customization Form */}
             <div className="space-y-10">
-              {/* Extras & Message */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-4">
-                  <label className="block text-xs font-black uppercase text-slate-400 mb-4 tracking-[0.2em]">Personalización</label>
-                  <label className="flex items-center gap-3 cursor-pointer group p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-coral transition-all">
-                    <input className="w-5 h-5 rounded-lg border-slate-300 text-brand-coral focus:ring-brand-coral" type="checkbox" />
-                    <span className="text-sm font-bold text-slate-600 dark:text-slate-300">Tarjeta de regalo</span>
-                  </label>
-                  <label className="flex items-center gap-3 cursor-pointer group p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-brand-coral transition-all">
-                    <input className="w-5 h-5 rounded-lg border-slate-300 text-brand-coral focus:ring-brand-coral" type="checkbox" />
-                    <span className="text-sm font-bold text-slate-600 dark:text-slate-300">Envío anónimo</span>
-                  </label>
-                </div>
-                <div className="space-y-4">
-                  <label className="block text-xs font-black uppercase text-slate-400 mb-4 tracking-[0.2em]">Fecha de entrega</label>
-                  <input className="w-full border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-2xl focus:ring-brand-coral focus:border-brand-coral px-5 py-4 border font-bold" type="date" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-black uppercase text-slate-400 mb-4 tracking-[0.2em]">Mensaje personalizado</label>
-                <textarea className="w-full border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-2xl focus:ring-brand-coral focus:border-brand-coral resize-none px-5 py-4 border font-medium min-h-[120px]" placeholder="Escribe aquí tu dedicatoria..." rows={3}></textarea>
-              </div>
-
               {/* Checkbox obligatorio de variacion para venta instantanea */}
               {(() => {
                 const receta = product?.receta ?? [];
@@ -363,9 +331,6 @@ export default function ProductPage() {
                         <ShoppingCart className="w-6 h-6" />
                         Añadir al Carrito
                       </AnimatedButton>
-                      <AnimatedButton className="w-20 h-20 flex items-center justify-center bg-green-500 text-white rounded-2xl shadow-xl shadow-green-500/20">
-                        <MessageCircle className="w-8 h-8" />
-                      </AnimatedButton>
                     </div>
                   </>
                 );
@@ -377,58 +342,7 @@ export default function ProductPage() {
 
       {/* Detailed Info */}
       <section className="py-24 border-t border-slate-200 dark:border-slate-800">
-        <StaggerContainer className="grid grid-cols-1 md:grid-cols-3 gap-16">
-          <FadeIn>
-            <div className="space-y-8">
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-brand-coral/10 flex items-center justify-center">
-                  <Info className="w-6 h-6 text-brand-coral" />
-                </div>
-                Especificaciones
-              </h3>
-              <ul className="space-y-6">
-                {[
-                  { label: 'Altura', value: '60 cm aprox.' },
-                  { label: 'Contenido', value: '24 Rosas Premium' },
-                  { label: 'Follaje', value: 'Eucalipto y Ruscus' },
-                  { label: 'Extras', value: 'Moño y Alimento' }
-                ].map((spec, i) => (
-                  <li key={i} className="flex justify-between items-center pb-4 border-b border-slate-100 dark:border-slate-800">
-                    <span className="text-slate-400 font-bold uppercase tracking-widest text-[10px]">{spec.label}</span>
-                    <span className="font-bold text-slate-900 dark:text-white">{spec.value}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </FadeIn>
-
-          <FadeIn delay={0.1}>
-            <div className="space-y-8">
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-yellow-400/10 flex items-center justify-center">
-                  <Star className="w-6 h-6 text-yellow-500" />
-                </div>
-                Reseñas
-              </h3>
-              <div className="space-y-8">
-                {[
-                  { name: 'María G.', text: 'Las rosas más hermosas que he recibido. El aroma es increíble.' },
-                  { name: 'Ricardo S.', text: 'Excelente servicio, llegaron puntual y el mensaje quedó perfecto.' }
-                ].map((review, i) => (
-                  <div key={i} className="relative p-6 rounded-3xl bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-700">
-                    <div className="flex justify-between mb-3">
-                      <span className="font-black text-sm uppercase tracking-widest">{review.name}</span>
-                      <div className="flex text-yellow-400">
-                        {[...Array(5)].map((_, j) => <Star key={j} className="w-3 h-3 fill-current" />)}
-                      </div>
-                    </div>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 italic leading-relaxed">"{review.text}"</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </FadeIn>
-
+        <StaggerContainer className="max-w-2xl">
           <FadeIn delay={0.2}>
             <div className="space-y-8">
               <h3 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-3">

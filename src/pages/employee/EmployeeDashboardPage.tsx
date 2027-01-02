@@ -19,7 +19,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { DataService } from '../../services/dataService';
 import { AdminService } from '../../services/adminService';
-import { parseApiDate } from '../../utils/date';
+import { parseApiDate, formatApiDate } from '../../utils/date';
 import AvisoAlcanceEmpleado from '../../components/AvisoAlcanceEmpleado';
 
 // Estados finales del backend: un pedido en cualquiera de estos ya no cuenta
@@ -28,7 +28,6 @@ const ESTADOS_FINALIZADOS = ['ENTREGADO', 'CANCELADO', 'NO_COMPLETADO'];
 
 export default function EmployeeDashboardPage() {
   const [orders, setOrders] = useState<any[]>([]);
-  const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const loadData = async () => {
@@ -37,17 +36,11 @@ export default function EmployeeDashboardPage() {
       // Obtener pedidos del endpoint real
       const ordersResponse = await AdminService.getAdminOrders({ size: 100 });
       setOrders(ordersResponse.data.items || []);
-
-      // Obtener productos locales como respaldo
-      const allProducts = DataService.getProducts();
-      setProducts(allProducts);
     } catch (error) {
       console.error("Error loading dashboard data:", error);
       // Respaldo: usar datos locales si el endpoint falla
       const allOrders = DataService.getOrders();
       setOrders(allOrders);
-      const allProducts = DataService.getProducts();
-      setProducts(allProducts);
     } finally {
       setLoading(false);
     }
@@ -58,17 +51,18 @@ export default function EmployeeDashboardPage() {
   }, []);
 
   const stats = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
-    const todayOrders = orders.filter(o => (o.date || '').includes(today));
-    const lowStock = products.filter(p => (p.stock || p.stockActual) < 10).length;
+    // El listado trae fechaCreacion (UTC) y estadoPedido; «hoy» es el día local.
+    const hoy = new Date().toDateString();
+    const todayOrders = orders.filter(o =>
+      parseApiDate(o.fechaCreacion)?.toDateString() === hoy &&
+      o.estadoPedido !== 'CANCELADO' && o.estadoPedido !== 'NO_COMPLETADO');
     
     return {
       todayCount: todayOrders.length,
       todayRevenue: todayOrders.reduce((sum, o) => sum + (o.total || 0), 0),
-      pendingCount: orders.filter(o => o.status === 'pending').length,
-      lowStockCount: lowStock
+      pendingCount: orders.filter(o => !ESTADOS_FINALIZADOS.includes(o.estadoPedido)).length,
     };
-  }, [orders, products]);
+  }, [orders]);
 
   // Pedidos aun por atender: se excluyen los ya finalizados (entregados,
   // cancelados o no completados) para que la tarjeta de "Entrega Urgente"
@@ -132,12 +126,11 @@ export default function EmployeeDashboardPage() {
       </div>
 
       {/* ── KPI Stats ── */}
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3 relative z-10">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 relative z-10">
         {[
-          { label: 'Ventas Hoy', value: stats.todayCount, trend: '+4% vs ayer', icon: <ShoppingBasket />, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-500/10', border: 'border-blue-100 dark:border-blue-500/20' },
-          { label: 'Recaudación', value: `$${stats.todayRevenue.toFixed(0)}`, trend: 'Meta: 75%', icon: <DollarSign />, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-500/10', border: 'border-emerald-100 dark:border-emerald-500/20' },
-          { label: 'Pendientes', value: stats.pendingCount, trend: 'Prioridad alta', icon: <Clock />, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-500/10', border: 'border-amber-100 dark:border-amber-500/20' },
-          { label: 'Stock Bajo', value: stats.lowStockCount, trend: 'Reponer hoy', icon: <Package />, color: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-500/10', border: 'border-rose-100 dark:border-rose-500/20' },
+          { label: 'Ventas Hoy', value: stats.todayCount, icon: <ShoppingBasket />, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-500/10', border: 'border-blue-100 dark:border-blue-500/20' },
+          { label: 'Recaudación', value: `$${stats.todayRevenue.toFixed(0)}`, icon: <DollarSign />, color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-500/10', border: 'border-emerald-100 dark:border-emerald-500/20' },
+          { label: 'Pendientes', value: stats.pendingCount, icon: <Clock />, color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-500/10', border: 'border-amber-100 dark:border-amber-500/20' },
         ].map((s, i) => (
           <motion.div 
             key={i}
@@ -148,10 +141,6 @@ export default function EmployeeDashboardPage() {
             <div className="relative z-10 flex flex-col justify-between h-full">
               <p className="text-[10px] font-black text-slate-500 dark:text-slate-500 uppercase tracking-[0.2em]">{s.label}</p>
               <div className="mt-1 text-xl font-serif font-bold text-[#1e3a5f] dark:text-white leading-none">{s.value}</div>
-              <div className={`text-[10px] mt-2 font-black uppercase tracking-widest ${s.color} opacity-80 flex items-center gap-1`}>
-                <div className="w-1 h-1 rounded-full bg-current animate-pulse" />
-                {s.trend}
-              </div>
             </div>
             {React.cloneElement(s.icon as React.ReactElement, {
               className: `absolute -bottom-4 -right-4 w-20 h-20 ${s.color} opacity-[0.05] group-hover:scale-110 group-hover:rotate-12 transition-all duration-700`,
@@ -182,8 +171,8 @@ export default function EmployeeDashboardPage() {
               <thead>
                 <tr className="border-b border-slate-100 dark:border-white/5 bg-slate-50/50 dark:bg-slate-900/20">
                   <th className="px-6 py-4 text-left text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] w-1/6">Folio</th>
-                  <th className="px-6 py-4 text-left text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] flex-1">Producto</th>
-                  <th className="px-6 py-4 text-center text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] w-1/6">Cantidad</th>
+                  <th className="px-6 py-4 text-left text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] flex-1">Cliente</th>
+                  <th className="px-6 py-4 text-center text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] w-1/6">Entrega</th>
                   <th className="px-6 py-4 text-right text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] w-1/5">Total</th>
                   <th className="px-6 py-4 text-center text-[9px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.2em] w-1/4">Estado</th>
                 </tr>
@@ -201,18 +190,17 @@ export default function EmployeeDashboardPage() {
                     >
                       <td className="px-6 py-4 text-[10px] font-black text-[#1e3a5f] dark:text-blue-400">{order.id.slice(0, 8).toUpperCase()}</td>
                       <td className="px-6 py-4 text-[10px] font-bold text-slate-700 dark:text-slate-300 truncate">
-                        {order.items && order.items.length > 0 ? order.items[0].name || 'Producto' : 'Producto'}
+                        {order.nombreCliente || 'Cliente'}
                       </td>
                       <td className="px-6 py-4 text-center text-[10px] font-bold text-slate-700 dark:text-slate-300">
-                        {order.items ? order.items.length : 0}
+                        {formatApiDate(order.fechaEntrega, { day: '2-digit', month: 'short' })}
                       </td>
                       <td className="px-6 py-4 text-right text-[10px] font-black text-[#1e3a5f] dark:text-blue-400">${order.total.toFixed(2)}</td>
                       <td className="px-6 py-4 text-center">
                         <span className={`px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-[0.15em] inline-flex items-center gap-1.5 whitespace-nowrap ${
-                          order.status === 'pending' ? 'bg-amber-50 text-amber-600 border border-amber-100 dark:bg-amber-950/20 dark:border-amber-500/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-500/20'
+                          !ESTADOS_FINALIZADOS.includes(order.estadoPedido) ? 'bg-amber-50 text-amber-600 border border-amber-100 dark:bg-amber-950/20 dark:border-amber-500/20' : 'bg-emerald-50 text-emerald-600 border border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-500/20'
                         }`}>
-                          <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${order.status === 'pending' ? 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]' : 'bg-emerald-500'}`}></div>
-                          {order.status === 'pending' ? 'Pendiente' : 'Listo'}
+                          {(order.estadoPedido || '').replace(/_/g, ' ')}
                         </span>
                       </td>
                     </motion.tr>
